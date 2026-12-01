@@ -1,0 +1,19 @@
+name: net-probe (one-off WAN reachability)
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe
+        run: |
+          echo "== resolver =="; cat /etc/resolv.conf | head -3
+          echo "== DNS =="
+          getent hosts wishlist.nuclearquads.com ai.nuclearquads.com jf.nuclearquads.com
+          echo "== raw TCP 50.55.36.42:443 (no DNS, no TLS) =="
+          timeout 8 bash -c '</dev/tcp/50.55.36.42/443' && echo TCP-OPEN || echo TCP-FAIL-or-TIMEOUT
+          echo "== wish https =="
+          curl -sv -o /dev/null --connect-timeout 8 -w "wish: code=%{http_code} connect=%{time_connect}s\n" https://wishlist.nuclearquads.com/ 2>&1 | grep -E "Connected to|code=|SSL connection|error|refused|timed out" | head -6
+          echo "== ai https (baseline, same IP/port) =="
+          curl -sv -o /dev/null --connect-timeout 8 -w "ai: code=%{http_code} connect=%{time_connect}s\n" https://ai.nuclearquads.com/ 2>&1 | grep -E "Connected to|code=|SSL connection|error|refused|timed out" | head -6
+          echo "== runner egress IP =="
+          curl -s -m 5 ifconfig.me; echo
